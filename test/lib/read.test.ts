@@ -285,6 +285,7 @@ describe("getStatus", () => {
       scanDisabled: null,
       rateLimitedUntil: null,
       lastSyncError: null,
+      backup: null,
     });
   });
 });

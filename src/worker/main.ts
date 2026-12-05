@@ -9,6 +9,7 @@ import type { WorkerEnv } from "@/lib/types";
 import { headCommit, syncRepo } from "./git";
 import { makeHelmRenderer } from "./render/helm";
 import { kustomizeBuild } from "./render/kustomize";
+import { backupOnce } from "./backup/backup";
 import { dtApi, pushInventory } from "./dtrack/push";
 import { craneImageTools } from "./scan/image";
 import { RateLimitedError, nrpChatCreate } from "./scan/llm";
@@ -187,10 +188,29 @@ export function startWorker(env: WorkerEnv): { stop(): Promise<void> } {
       )
     : Promise.resolve();
 
+  // Upload snapshots of the database off the cluster when BACKUP_S3_URL is set.
+  const bk = env.backup;
+  if (!bk) for (const k of ["backup_target", "backup_last_ok", "backup_last_error"]) setState(db, k, null);
+  const backupLoop = bk
+    ? loop(
+        () =>
+          backupOnce(db, {
+            target: bk,
+            intervalMs: bk.intervalMs,
+            scratchDir: env.tmpDir,
+            now: () => new Date(),
+            signal: ac.signal,
+            log,
+          }),
+        bk.intervalMs,
+        ac.signal,
+      )
+    : Promise.resolve();
+
   return {
     async stop() {
       ac.abort();
-      await Promise.all([syncLoop, scanLoop, dtLoop]);
+      await Promise.all([syncLoop, scanLoop, dtLoop, backupLoop]);
       db.close();
     },
   };

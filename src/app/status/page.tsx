@@ -36,6 +36,7 @@ async function Status() {
     <>
       {st.lastSyncError && <p className="banner">The last sync attempt failed before rendering: {st.lastSyncError}</p>}
       {st.scanDisabled && <p className="banner">Scanning is off: {st.scanDisabled}.</p>}
+      {st.backup?.lastError && <p className="banner">The last backup failed: {st.backup.lastError}</p>}
       {st.rateLimitedUntil && Date.parse(st.rateLimitedUntil) > Date.parse(now) && (
         <p className="banner">
           The NRP model service asked the scanner to slow down. Scanning resumes at {st.rateLimitedUntil.slice(11, 16)} UTC.
@@ -168,6 +169,16 @@ async function Status() {
             </li>
           ))}
         </ul>
+      )}
+
+      <h2>Backups</h2>
+      {st.backup ? (
+        <p className="lede">
+          Snapshots go to <span className="mono">{st.backup.target}</span>.{" "}
+          {st.backup.lastOk ? `The last one was uploaded ${formatAgo(st.backup.lastOk, now)}.` : "None uploaded yet."}
+        </p>
+      ) : (
+        <p className="quiet">Off. Set BACKUP_S3_URL on the worker to upload snapshots to a bucket off this cluster.</p>
       )}
     </>
   );

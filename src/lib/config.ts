@@ -95,6 +95,21 @@ export function parseDuration(s: string): number {
   return Math.round(Number(m[1]) * UNITS[m[2]]);
 }
 
+/** Split BACKUP_S3_URL (an S3-compatible bucket, path-style: https://host/bucket[/prefix]). */
+export function parseS3Url(raw: string): { endpoint: string; bucket: string; prefix: string } {
+  let u: URL;
+  try {
+    u = new URL(raw);
+  } catch {
+    throw new Error(`invalid S3 URL "${raw}" (use https://host/bucket or https://host/bucket/prefix)`);
+  }
+  if (u.protocol !== "https:" && u.protocol !== "http:") throw new Error(`S3 URL must be http(s): "${raw}"`);
+  if (u.username || u.password || u.search || u.hash) throw new Error("S3 URL must not carry credentials, a query or a fragment");
+  const parts = u.pathname.split("/").filter((p) => p !== "");
+  if (parts.length === 0) throw new Error(`S3 URL has no bucket: "${raw}" (use https://host/bucket)`);
+  return { endpoint: `${u.protocol}//${u.host}`, bucket: parts[0], prefix: parts.slice(1).join("/") };
+}
+
 export function loadEnv(env: Record<string, string | undefined>): WorkerEnv {
   const inventoryConfig = env.INVENTORY_CONFIG;
   if (!inventoryConfig) throw new ConfigError("INVENTORY_CONFIG is required");
@@ -102,6 +117,28 @@ export function loadEnv(env: Record<string, string | undefined>): WorkerEnv {
   const workDir = opt("WORK_DIR") ?? "work";
   const dtUrl = opt("DT_URL");
   const dtApiKey = opt("DT_API_KEY");
+  let backup: WorkerEnv["backup"];
+  const backupUrl = opt("BACKUP_S3_URL");
+  if (backupUrl) {
+    const accessKeyId = opt("BACKUP_S3_ACCESS_KEY_ID")?.trim();
+    const secretAccessKey = opt("BACKUP_S3_SECRET_ACCESS_KEY")?.trim();
+    if (!accessKeyId || !secretAccessKey) {
+      throw new ConfigError("BACKUP_S3_URL is set but BACKUP_S3_ACCESS_KEY_ID or BACKUP_S3_SECRET_ACCESS_KEY is not");
+    }
+    let where;
+    try {
+      where = parseS3Url(backupUrl.trim());
+    } catch (e) {
+      throw new ConfigError(`BACKUP_S3_URL: ${(e as Error).message}`);
+    }
+    backup = {
+      ...where,
+      region: opt("BACKUP_S3_REGION")?.trim() ?? "us-east-1",
+      accessKeyId,
+      secretAccessKey,
+      intervalMs: parseDuration(opt("BACKUP_INTERVAL") ?? "6h"),
+    };
+  }
   return {
     inventoryConfig,
     gitSshKeyPath: opt("GIT_SSH_KEY_PATH"),
@@ -121,5 +158,6 @@ export function loadEnv(env: Record<string, string | undefined>): WorkerEnv {
       dtUrl && dtApiKey
         ? { url: dtUrl.replace(/\/+$/, ""), apiKey: dtApiKey.trim(), intervalMs: parseDuration(opt("DT_PUSH_INTERVAL") ?? "1h") }
         : undefined,
+    backup,
   };
 }

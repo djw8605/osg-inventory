@@ -176,4 +176,14 @@ export interface WorkerEnv {
   registryAuth?: string;
   /** Set when DT_URL and DT_API_KEY are: the worker loads the inventory into Dependency-Track. */
   dependencyTrack?: { url: string; apiKey: string; intervalMs: number };
+  /** Set when BACKUP_S3_URL is: the worker uploads snapshots of the database to that bucket. */
+  backup?: {
+    endpoint: string;
+    bucket: string;
+    prefix: string;
+    region: string;
+    accessKeyId: string;
+    secretAccessKey: string;
+    intervalMs: number;
+  };
 }

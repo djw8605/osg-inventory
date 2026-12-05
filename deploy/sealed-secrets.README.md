@@ -41,6 +41,19 @@ kubectl create secret generic osg-inventory-oauth2 --namespace NAMESPACE --dry-r
   | kubeseal -o yaml --cert tiger-cert.pem > osg-inventory-oauth2.sealed.yaml
 ```
 
+## Backup bucket (optional)
+
+Credentials for the S3-compatible bucket that `BACKUP_S3_URL` names. The key needs to write
+objects under the configured prefix; it does not need to list or delete. Use a bucket that is not
+hosted on tiger.
+
+```bash
+kubectl create secret generic osg-inventory-backup --namespace NAMESPACE --dry-run=client \
+  --from-literal=access-key-id="$ACCESS_KEY_ID" \
+  --from-literal=secret-access-key="$SECRET_ACCESS_KEY" -o json \
+  | kubeseal -o yaml --cert tiger-cert.pem > osg-inventory-backup.sealed.yaml
+```
+
 ## Network egress
 
 osgdev denies all pod traffic unless a policy allows it, so [`networkpolicy.yaml`](networkpolicy.yaml)

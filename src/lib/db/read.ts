@@ -219,6 +219,8 @@ export interface StatusView {
   scanDisabled: string | null;
   rateLimitedUntil: string | null;
   lastSyncError: string | null;
+  /** Off-cluster backups: unset when the worker has no BACKUP_S3_URL. */
+  backup: { target: string; lastOk: string | null; lastError: string | null } | null;
 }
 
 export function getStatus(db: DB, now: string = new Date().toISOString()): StatusView {
@@ -255,6 +257,7 @@ export function getStatus(db: DB, now: string = new Date().toISOString()): Statu
     key: e.key,
     reason: (e.currentScanId === null ? "never" : e.needsRescan ? "changed" : "stale") as "never" | "changed" | "stale",
   }));
+  const backupTarget = getState(db, "backup_target");
   return {
     syncRuns,
     roots,
@@ -264,5 +267,8 @@ export function getStatus(db: DB, now: string = new Date().toISOString()): Statu
     scanDisabled: getState(db, "scan_disabled"),
     rateLimitedUntil: getState(db, "rate_limited_until"),
     lastSyncError: getState(db, "last_sync_error"),
+    backup: backupTarget
+      ? { target: backupTarget, lastOk: getState(db, "backup_last_ok"), lastError: getState(db, "backup_last_error") }
+      : null,
   };
 }

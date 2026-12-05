@@ -97,6 +97,23 @@ spec:
             #       key: api-key
             # - name: DT_PUSH_INTERVAL
             #   value: 1h
+            # Optional: upload database snapshots to an S3-compatible bucket off this cluster
+            # (README, "Backups"; the secret is in sealed-secrets.README.md). HTTPS on 443 to a
+            # public address is already allowed by networkpolicy.yaml.
+            # - name: BACKUP_S3_URL
+            #   value: https://CHANGE-ME/osg-inventory-backup/osgdev
+            # - name: BACKUP_S3_ACCESS_KEY_ID
+            #   valueFrom:
+            #     secretKeyRef:
+            #       name: osg-inventory-backup
+            #       key: access-key-id
+            # - name: BACKUP_S3_SECRET_ACCESS_KEY
+            #   valueFrom:
+            #     secretKeyRef:
+            #       name: osg-inventory-backup
+            #       key: secret-access-key
+            # - name: BACKUP_INTERVAL
+            #   value: 6h
             # Optional: docker config JSON for private registry projects.
             # - name: REGISTRY_AUTH
             #   value: /secrets/registry/config.json

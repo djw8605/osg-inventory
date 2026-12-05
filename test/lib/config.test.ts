@@ -152,6 +152,32 @@ describe("loadEnv", () => {
     ).toBe(900_000);
   });
 
+  test("backups are off without BACKUP_S3_URL; with it, credentials are required; every 6h by default", () => {
+    const base = { INVENTORY_CONFIG: "/c.yaml" };
+    const creds = { BACKUP_S3_ACCESS_KEY_ID: "ak", BACKUP_S3_SECRET_ACCESS_KEY: "sk" };
+    expect(loadEnv({ ...base, ...creds }).backup).toBeUndefined();
+    expect(() => loadEnv({ ...base, BACKUP_S3_URL: "https://s3.example.org/b" })).toThrow(/BACKUP_S3_ACCESS_KEY_ID/);
+    expect(loadEnv({ ...base, ...creds, BACKUP_S3_URL: "https://s3.example.org/inv-backup/osg/dev/" }).backup).toEqual({
+      endpoint: "https://s3.example.org",
+      bucket: "inv-backup",
+      prefix: "osg/dev",
+      region: "us-east-1",
+      accessKeyId: "ak",
+      secretAccessKey: "sk",
+      intervalMs: 21_600_000,
+    });
+    const e = loadEnv({ ...base, ...creds, BACKUP_S3_URL: "http://127.0.0.1:9000/b", BACKUP_S3_REGION: "west", BACKUP_INTERVAL: "1d" });
+    expect(e.backup).toMatchObject({ endpoint: "http://127.0.0.1:9000", bucket: "b", prefix: "", region: "west", intervalMs: 86_400_000 });
+  });
+
+  test("a bad BACKUP_S3_URL is refused with the reason", () => {
+    const env = { INVENTORY_CONFIG: "/c.yaml", BACKUP_S3_ACCESS_KEY_ID: "ak", BACKUP_S3_SECRET_ACCESS_KEY: "sk" };
+    expect(() => loadEnv({ ...env, BACKUP_S3_URL: "https://s3.example.org/" })).toThrow(/BACKUP_S3_URL: S3 URL has no bucket/);
+    expect(() => loadEnv({ ...env, BACKUP_S3_URL: "https://ak:sk@s3.example.org/b" })).toThrow(/must not carry credentials/);
+    expect(() => loadEnv({ ...env, BACKUP_S3_URL: "s3://b/prefix" })).toThrow(/must be http\(s\)/);
+    expect(() => loadEnv({ ...env, BACKUP_S3_URL: "not a url" })).toThrow(ConfigError);
+  });
+
   test("CycloneDX SBOMs are kept under WORK_DIR", () => {
     expect(loadEnv({ INVENTORY_CONFIG: "/c.yaml", WORK_DIR: "/data/work" }).sbomDir).toBe("/data/work/sboms");
   });

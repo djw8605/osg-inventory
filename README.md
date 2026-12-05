@@ -79,6 +79,41 @@ Worker environment:
 | `DT_URL` | | Dependency-Track API server; with `DT_API_KEY`, the worker loads the inventory into it |
 | `DT_API_KEY` | | API key of a Dependency-Track team (see [the prototype's README](prototypes/dependency-track/README.md)) |
 | `DT_PUSH_INTERVAL` | `1h` | Time between pushes to Dependency-Track; only changed endpoints are sent |
+| `BACKUP_S3_URL` | | S3-compatible bucket for snapshots, path-style: `https://host/bucket[/prefix]`. Backups are off without it (see [Backups](#backups)) |
+| `BACKUP_S3_ACCESS_KEY_ID` | | Access key for that bucket (required with `BACKUP_S3_URL`) |
+| `BACKUP_S3_SECRET_ACCESS_KEY` | | Secret key for that bucket (required with `BACKUP_S3_URL`) |
+| `BACKUP_S3_REGION` | `us-east-1` | Region the requests are signed for |
+| `BACKUP_INTERVAL` | `6h` | Time between snapshots |
+
+## Backups
+
+A lost database can be rebuilt from git, the registries and the model, but a full rescan takes one
+`SCAN_INTERVAL` per endpoint, and the history (when an endpoint appeared or went away) is gone. With
+`BACKUP_S3_URL` set, the worker uploads a snapshot every `BACKUP_INTERVAL`, once a sync has finished:
+
+| Object | Contents |
+| --- | --- |
+| `latest/inventory.db.gz` | The SQLite database: a consistent copy that opens on its own (no `-wal` or `-shm` file) |
+| `latest/inventory.json.gz` | The whole inventory as the JSON export gives it |
+| `latest/manifest.json` | Time, commit, schema version, and the size and SHA-256 of the two files |
+| `daily/YYYY-MM-DD/` | The same three files, from the last snapshot of that day (UTC) |
+
+Nothing deletes `daily/`: give the bucket a lifecycle rule that expires it. Put the bucket somewhere
+the inventory does not cover (not on tiger, so not Harbor's S3 either), and keep it private: a
+snapshot lists the software versions of internet-facing services. `/status` shows when the last
+snapshot was uploaded and the last error.
+
+Read the inventory while the site is down:
+
+```bash
+aws s3 cp --endpoint-url https://HOST s3://BUCKET/PREFIX/latest/inventory.json.gz - | gunzip \
+  | jq -r '.endpoints[] | "\(.address)\t\([.software[] | "\(.name) \(.version // "?")"] | join(", "))"'
+```
+
+Restore: stop the worker, write the gunzipped `latest/inventory.db.gz` to `DB_PATH` (removing any
+`DB_PATH-wal` and `DB_PATH-shm` beside it), and start it again. The worker picks up where the
+snapshot left off: the next sync brings the endpoints up to date, and scans older than
+`RESCAN_AFTER` are redone.
 
 ## Local development
 
