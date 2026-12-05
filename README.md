@@ -138,6 +138,48 @@ Start over with an empty database:
 docker compose down --volumes
 ```
 
+## MCP server
+
+A local (stdio) MCP server opens an inventory database read-only and exposes it to an MCP
+client as four tools: `search_inventory` (the search box, same query language and the same
+three groups), `get_endpoint` (one endpoint with each version's evidence), `software_versions`
+(every version of one product and where it runs) and `inventory_status` (sync, render and
+scan health).
+
+```bash
+npm run -s mcp -- --db data/inventory.db                       # from source (-s keeps npm off stdout)
+npm run build:worker && node dist/mcp/cli.cjs --db data/inventory.db
+```
+
+The database is `--db`, else `DB_PATH`, else `data/inventory.db`. Any inventory file works:
+the `data/inventory.db` a local `npm run worker` writes, or a snapshot copy of one. A live
+database is in WAL mode, so SQLite creates its `-wal`/`-shm` files beside it and the directory
+must be writable; a snapshot has no such need. With `docker compose`, the database is in the
+`data` volume: run the server inside the container instead
+(`docker compose exec -T web node dist/mcp/cli.cjs --db /data/inventory.db`).
+
+Claude Code:
+
+```bash
+claude mcp add osg-inventory -- node /path/to/osg-inventory/dist/mcp/cli.cjs --db /path/to/inventory.db
+```
+
+or in a project's `.mcp.json`:
+
+```json
+{
+  "mcpServers": {
+    "osg-inventory": {
+      "command": "node",
+      "args": ["/path/to/osg-inventory/dist/mcp/cli.cjs", "--db", "/path/to/inventory.db"]
+    }
+  }
+}
+```
+
+Tool results go to whichever model the MCP client uses, and the inventory is a list of
+internet-facing software versions, so pick the client accordingly.
+
 ## Deployment
 
 Example manifests for tiger are in [`deploy/`](deploy/). They run one pod (web +

@@ -10,17 +10,20 @@
     "test": "vitest run",
     "typecheck": "next typegen && tsc --noEmit",
     "worker": "tsx src/worker/cli.ts",
+    "mcp": "tsx src/mcp/cli.ts",
     "seed-config": "tsx src/scripts/seed-config.ts",
     "build:worker": "tsup"
   },
   "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
     "better-sqlite3": "^13.2.0",
     "next": "16.4.6",
     "openai": "^7.61.0",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "tar-stream": "^3.2.2",
-    "yaml": "^2.9.1"
+    "yaml": "^2.9.1",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "4.3.3",

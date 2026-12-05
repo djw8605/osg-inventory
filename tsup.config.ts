@@ -1,12 +1,13 @@
 import { defineConfig } from "tsup";
 
-// The worker ships as one self-contained file so the runtime image needs no node_modules of its
-// own: only better-sqlite3 (a native module, already present in Next's standalone output) stays
-// external.
+// The worker and the MCP server each ship as one self-contained file so the runtime image needs
+// no node_modules of its own: only better-sqlite3 (a native module, already present in Next's
+// standalone output) stays external.
 export default defineConfig({
   entry: {
     "worker/cli": "src/worker/cli.ts",
     "scripts/seed-config": "src/scripts/seed-config.ts",
+    "mcp/cli": "src/mcp/cli.ts",
   },
   format: ["cjs"],
   platform: "node",

@@ -3,6 +3,7 @@
 # One image, two commands (the final stage; `test` is a separate target):
 #   web:    node server.js           (default CMD; Next.js standalone server)
 #   worker: node dist/worker/cli.cjs (single-file bundle; only better-sqlite3 is external)
+# plus a read-only stdio MCP server, run on demand: node dist/mcp/cli.cjs --db /data/inventory.db
 #
 # Alpine keeps the runtime small: no full node_modules (Next's standalone trace instead), and
 # git/openssh without Debian's Perl. The pinned Go tools are static binaries and run anywhere.
@@ -77,7 +78,7 @@ COPY --from=tools /usr/local/bin/kustomize /usr/local/bin/helm /usr/local/bin/sy
 COPY --from=build /app/.next/standalone ./
 COPY --from=build /app/.next/static ./.next/static
 COPY --from=build /app/public ./public
-# Worker: single-file bundles.
+# Worker and MCP server: single-file bundles.
 COPY --from=build /app/dist ./dist
 COPY --from=build /app/config ./config
 # Named volumes inherit this ownership, so the non-root user can write the database.

@@ -61,9 +61,15 @@ function isScanned(row: Searchable): boolean {
   return row.scanned ?? row.components.length > 0;
 }
 
+/** A version the search counts as confirmed: present, not low-confidence, backed by cited evidence. */
+export function trusted(c: Searchable["components"][number]): boolean {
+  return c.version !== null && c.confidence !== "low" && !c.unverified;
+}
+
 type TermResult = "match" | "unknown" | "unchecked" | "none";
 
-function mentions(row: Searchable, name: string): boolean {
+/** The image, key or address names the software (lowercase `name`), whatever the scan found. */
+export function mentions(row: Searchable, name: string): boolean {
   return `${row.primaryImage ?? ""} ${row.key ?? ""} ${row.address}`.toLowerCase().includes(name);
 }
 
@@ -72,7 +78,6 @@ function componentTerm(row: Searchable, term: ParsedQuery["components"][number])
   const same = row.components.filter((c) => c.name.toLowerCase() === term.name);
   // Scanned, the scan didn't list it, but the image or name suggests it: nobody has vouched either way.
   if (same.length === 0) return mentions(row, term.name) ? "unknown" : "none";
-  const trusted = (c: (typeof same)[number]) => c.version !== null && c.confidence !== "low" && !c.unverified;
   if (same.some((c) => trusted(c) && satisfies(c.version!, term.op, term.version))) return "match";
   // Anything we can't vouch for stays visible: no version, or a low-confidence/unverified one.
   if (same.some((c) => !trusted(c))) return "unknown";
